@@ -1,32 +1,123 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PhpWails Demo</title>
-  <style>
-    :root{color-scheme:light;--nav:#172033;--primary:#4f46e5;--bg:#f4f6fa;--text:#172033;--muted:#667085;--line:#e5e8ef;--good:#138a5b;--soft:#eef0ff}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.topbar{height:64px;background:var(--nav);color:#fff;display:flex;align-items:center;padding:0 32px;gap:32px}.brand{font-size:18px;font-weight:700}.brand span{display:inline-grid;place-items:center;width:30px;height:30px;margin-right:10px;border-radius:8px;background:var(--primary)}.tag{color:#aeb7ca;font-size:12px}.shell{max-width:1180px;margin:auto;padding:34px 28px 56px}.hero{display:flex;justify-content:space-between;align-items:end;margin-bottom:24px}.eyebrow{color:var(--primary);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.hero h1{font-size:30px;line-height:1.2;margin:5px 0}.hero p{color:var(--muted);margin:0}.status{color:var(--good);font-weight:600}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#25b47c;margin-right:7px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 3px 8px #17203308}.card h2{font-size:16px;margin:0 0 4px}.card p{color:var(--muted);margin:0 0 15px}.wide{grid-column:span 2}.metric{font-size:24px;font-weight:700}.muted{color:var(--muted);font-size:12px}.button{border:0;border-radius:7px;background:var(--primary);color:#fff;padding:9px 14px;font-weight:600;cursor:pointer}.button:disabled{opacity:.55;cursor:wait}.button.secondary{background:var(--soft);color:var(--primary)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.result{background:#f8f9fc;border:1px solid var(--line);border-radius:8px;margin-top:14px;padding:12px;min-height:44px}.method{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.method:first-of-type{border-top:0}.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--primary)}.pill{border-radius:20px;padding:3px 9px;background:#e6f7ef;color:var(--good);font-size:12px}.roadmap{display:grid;grid-template-columns:1fr 1fr;gap:9px}.roadmap div{padding:10px;background:#fafbfc;border:1px solid var(--line);border-radius:7px;color:var(--muted)}pre{white-space:pre-wrap;font-size:12px;color:var(--muted);max-height:110px;overflow:auto}@media(max-width:760px){.shell{padding:24px 16px}.hero{display:block}.status{margin-top:14px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.topbar{padding:0 18px}.tag{display:none}}
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Hello · PhpWails Vanilla</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./bridge.js"></script>
+  <script defer src="./phpwails/index.js"></script>
+  <script defer src="./main.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="brand"><span>P</span>PhpWails</div><div class="tag">Framework Showcase · Alpha</div></header>
-  <main class="shell">
-    <section class="hero"><div><div class="eyebrow">Official vanilla template</div><h1>PHP 桌面应用框架 Demo</h1><p>这个项目由 <code>phpwails init</code> 生成，展示 PHP、Native WebView 与前端之间的真实调用链路。</p></div><div class="status"><i class="dot"></i><span id="runtime-status">Bridge ready</span></div></section>
-    <section class="grid">
-      <article class="card"><div class="muted">框架定位</div><div class="metric">PHP + WebView</div><div class="muted">不使用业务 HTTP 端口</div></article>
-      <article class="card"><div class="muted">通信协议</div><div class="metric">JSON-RPC 2.0</div><div class="muted">Native message channel</div></article>
-      <article class="card"><div class="muted">当前平台</div><div class="metric">macOS</div><div class="muted">WKWebView prototype</div></article>
-      <article class="card wide"><h2>真实 PHP Export 方法</h2><p>以下按钮会经过生成的 <code>frontend/phpwails/index.js</code>、Native Bridge 和长驻 PHP Runtime。</p>
-        <div class="method"><span class="code">App.greet(name)</span><button class="button" id="greet">调用</button></div>
-        <div class="method"><span class="code">App.frameworkInfo()</span><button class="button secondary" id="info">读取</button></div>
-        <div class="method"><span class="code">App.validateName(name)</span><button class="button secondary" id="validate">校验</button></div>
-        <div class="result" id="result">准备就绪。先执行 <code>phpwails bindings .</code>，再启动 Demo。</div>
-      </article>
-      <article class="card"><h2>打包流程</h2><p>当前首期目标是项目级 macOS App Bundle。</p><div class="roadmap"><div>✓ 项目配置</div><div>✓ 绑定生成</div><div>✓ PHP Runtime</div><div>✓ PHAR 归档</div><div>✓ macOS .app</div><div>○ 静态 PHP / 自定义菜单</div></div></article>
-      <article class="card wide"><h2>框架能力路线图</h2><p>Demo 不伪造尚未实现的能力；下面的项目会在后续版本由框架提供。</p><div class="roadmap"><div>Native 应用菜单与快捷键</div><div>状态栏 / 系统托盘</div><div>项目图标与多平台资源</div><div>静态 PHP + PHAR 分发</div><div>Windows WebView2</div><div>Linux WebKitGTK</div></div></article>
-      <article class="card"><h2>运行诊断</h2><p>Runtime 停止和重启事件会真实显示在这里。</p><pre id="debug">等待诊断事件…</pre></article>
+  <a class="skip-link" href="#main">跳到内容</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#main" aria-label="PhpWails Vanilla，回到顶部">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>PhpWails <span class="brand-detail">/ Vanilla</span></span>
+      </a>
+      <nav aria-label="页面导航">
+        <a href="#try">试运行</a>
+        <a href="#runtime">运行时</a>
+        <a href="#build">打包</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <div class="intro">
+      <p class="eyebrow">HELLO / 官方模板 / ALPHA</p>
+      <h1>从一次 PHP 调用开始</h1>
+      <p>用 PHP 写业务逻辑，用 HTML、CSS 和 JavaScript 写界面。无需 Node.js、前端构建工具或本地 HTTP 服务。</p>
+    </div>
+
+    <div class="workspace">
+      <section id="try" class="card playground" aria-labelledby="try-title">
+        <div class="section-label"><span>01</span> 交互示例</div>
+        <h2 id="try-title">向 PHP 发送问候</h2>
+        <p class="card-description">换个名字，或者清空输入，看看 PHP 如何校验参数并返回结果。</p>
+        <form id="greeting-form" novalidate>
+          <label for="greeting-name">你的名字</label>
+          <div class="form-row">
+            <input id="greeting-name" name="name" value="World" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="greeting-hint">
+            <button id="greeting-submit" type="submit" disabled>发送问候</button>
+          </div>
+          <p id="greeting-hint" class="form-hint">按 Enter 提交。输入会先传给 <code>App.validateName</code>。</p>
+        </form>
+        <div id="greeting-result" class="result" data-tone="neutral" role="status" aria-atomic="true">
+          <span id="result-label" class="result-label">PHP 响应</span>
+          <span id="result-text">尚未发送问候。</span>
+        </div>
+      </section>
+
+      <section id="runtime" class="card runtime" aria-labelledby="runtime-title">
+        <div class="section-label"><span>02</span> 实时诊断</div>
+        <div class="runtime-heading">
+          <h2 id="runtime-title">运行时</h2>
+          <span id="runtime-status" class="badge" data-tone="neutral" role="status">正在检测</span>
+        </div>
+        <p id="runtime-note" class="runtime-note">等待 PHP Worker 返回运行时信息。</p>
+        <dl class="runtime-fields">
+          <div><dt>PHP 版本</dt><dd id="runtime-php">—</dd></div>
+          <div><dt>平台</dt><dd id="runtime-platform">—</dd></div>
+          <div><dt>通信协议</dt><dd id="runtime-protocol">—</dd></div>
+        </dl>
+        <button id="runtime-refresh" class="secondary" type="button" disabled>刷新运行时</button>
+        <details class="diagnostics">
+          <summary>PHP 扩展 <span id="extension-count"></span></summary>
+          <p id="runtime-extensions">尚未读取扩展。</p>
+        </details>
+        <details class="diagnostics">
+          <summary>最近调用</summary>
+          <p id="activity-empty">这里会记录调用方法、耗时和结果状态，不记录输入内容。</p>
+          <ol id="activity-log" class="activity-log" reversed hidden></ol>
+        </details>
+      </section>
+    </div>
+
+    <section id="flow" class="section" aria-labelledby="flow-title">
+      <div class="section-label"><span>03</span> 框架原理</div>
+      <h2 id="flow-title">一次调用经过哪里</h2>
+      <p class="section-copy">前端按方法名调用，PHP 按导出属性决定哪些方法可以被调用；响应沿原路返回。</p>
+      <ol class="flow">
+        <li><span>01</span><strong>JS 绑定</strong><code>App.greet(name)</code></li>
+        <li><span>02</span><strong>原生 Bridge</strong><code>WKWebView 消息</code></li>
+        <li><span>03</span><strong>PHP Worker</strong><code>JSON-RPC · stdin/stdout</code></li>
+        <li><span>04</span><strong>业务方法</strong><code>#[Export]</code></li>
+      </ol>
+    </section>
+
+    <section id="build" class="section" aria-labelledby="build-title">
+      <div class="section-label"><span>04</span> macOS 打包</div>
+      <h2 id="build-title">把同一个 Demo 打成 .app</h2>
+      <p class="section-copy">以下命令从框架仓库根目录执行，假设应用目录是 <code>my-app</code>。首次使用先按模板 README 编译原生 Launcher。</p>
+      <div class="build-grid">
+        <article class="card build-card">
+          <h3>开发模式</h3>
+          <p>启动原生窗口，使用开发机的 PHP。命令会生成 JS 和 TypeScript 绑定。</p>
+          <pre tabindex="0" aria-label="开发命令"><code>php packages/cli/bin/phpwails dev my-app</code></pre>
+        </article>
+        <article class="card build-card">
+          <h3>普通 .app</h3>
+          <p>将前端与 <code>app.phar</code> 打包。运行应用的机器仍需要 PHP。</p>
+          <pre tabindex="0" aria-label="普通打包命令"><code>php packages/cli/bin/phpwails build my-app</code></pre>
+        </article>
+        <article class="card build-card">
+          <h3>自包含 .app</h3>
+          <p>开发机需要匹配架构的 Micro 和已缓存的 <code>spc</code>；最终应用内置 PHP Worker，无需宿主机 PHP。</p>
+          <pre tabindex="0" aria-label="离线自包含打包命令"><code>php packages/cli/bin/phpwails build my-app \
+  --self-contained --offline</code></pre>
+        </article>
+      </div>
+      <p class="build-note">默认输出：<code>my-app/build/Hello.app</code>。构建架构以执行 CLI 的 PHP 进程为准；当前仓库内的本地 Micro 是 x86_64。</p>
     </section>
   </main>
-  <script src="./bridge.js"></script><script src="./phpwails/index.js"></script><script src="./main.js"></script>
+
+  <footer class="footer shell">
+    <strong>PhpWails Vanilla</strong>
+    <p>当前演示面向 macOS。项目自定义菜单、托盘、签名与公证、Windows 和 Linux 打包不在此模板的已验证范围。</p>
+  </footer>
 </body>
 </html>

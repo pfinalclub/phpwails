@@ -16,8 +16,16 @@
     }
   },
   "runtime": {
-    "phpVersion": "8.5",
-    "extensions": ["json", "phar", "openssl", "mbstring", "curl", "sqlite3", "pdo_sqlite"],
-    "status": "runtime-output-must-be-built-and-digested-per-target"
+    "phpVersion": "8.5.9",
+    "extensions": ["json", "phar", "openssl", "mbstring", "curl", "sqlite3", "pdo_sqlite"]
+  },
+  "runtimes": {
+    "darwin-x86_64": {
+      "localFile": "runtimes/php-8.5.12-darwin-x86_64.micro.sfx",
+      "sha256": "de285546af7ce1fd00b37cea73814bf59c62672ba15700ff11d896508c543aff",
+      "phpVersion": "8.5.12",
+      "extensions": ["json", "phar", "openssl", "mbstring", "curl", "sqlite3", "pdo_sqlite"],
+      "provider": "static-php-cli-prebuilt"
+    }
   }
 }

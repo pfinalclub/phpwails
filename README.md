@@ -84,7 +84,7 @@ svelte
 
 ### 运行截图
 
-![PhpWails 运行截图](https://raw.githubusercontent.com/pfinal-nc/iGallery/master/blog/20261111183245826.png)
+![PhpWails Vanilla 模板在 macOS 上的运行截图](https://raw.githubusercontent.com/pfinal-nc/iGallery/master/blog/20261201100724227.png)
 
 ### 2. 进入项目并生成绑定
 

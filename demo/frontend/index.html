@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Hello · PhpWails Vanilla</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./bridge.js"></script>
+  <script defer src="./phpwails/index.js"></script>
+  <script defer src="./main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到内容</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#main" aria-label="PhpWails Vanilla，回到顶部">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>PhpWails <span class="brand-detail">/ Vanilla</span></span>
+      </a>
+      <nav aria-label="页面导航">
+        <a href="#try">试运行</a>
+        <a href="#runtime">运行时</a>
+        <a href="#build">打包</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <div class="intro">
+      <p class="eyebrow">HELLO / 官方模板 / ALPHA</p>
+      <h1>从一次 PHP 调用开始</h1>
+      <p>用 PHP 写业务逻辑，用 HTML、CSS 和 JavaScript 写界面。无需 Node.js、前端构建工具或本地 HTTP 服务。</p>
+    </div>
+
+    <div class="workspace">
+      <section id="try" class="card playground" aria-labelledby="try-title">
+        <div class="section-label"><span>01</span> 交互示例</div>
+        <h2 id="try-title">向 PHP 发送问候</h2>
+        <p class="card-description">换个名字，或者清空输入，看看 PHP 如何校验参数并返回结果。</p>
+        <form id="greeting-form" novalidate>
+          <label for="greeting-name">你的名字</label>
+          <div class="form-row">
+            <input id="greeting-name" name="name" value="World" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="greeting-hint">
+            <button id="greeting-submit" type="submit" disabled>发送问候</button>
+          </div>
+          <p id="greeting-hint" class="form-hint">按 Enter 提交。输入会先传给 <code>App.validateName</code>。</p>
+        </form>
+        <div id="greeting-result" class="result" data-tone="neutral" role="status" aria-atomic="true">
+          <span id="result-label" class="result-label">PHP 响应</span>
+          <span id="result-text">尚未发送问候。</span>
+        </div>
+      </section>
+
+      <section id="runtime" class="card runtime" aria-labelledby="runtime-title">
+        <div class="section-label"><span>02</span> 实时诊断</div>
+        <div class="runtime-heading">
+          <h2 id="runtime-title">运行时</h2>
+          <span id="runtime-status" class="badge" data-tone="neutral" role="status">正在检测</span>
+        </div>
+        <p id="runtime-note" class="runtime-note">等待 PHP Worker 返回运行时信息。</p>
+        <dl class="runtime-fields">
+          <div><dt>PHP 版本</dt><dd id="runtime-php">—</dd></div>
+          <div><dt>平台</dt><dd id="runtime-platform">—</dd></div>
+          <div><dt>通信协议</dt><dd id="runtime-protocol">—</dd></div>
+        </dl>
+        <button id="runtime-refresh" class="secondary" type="button" disabled>刷新运行时</button>
+        <details class="diagnostics">
+          <summary>PHP 扩展 <span id="extension-count"></span></summary>
+          <p id="runtime-extensions">尚未读取扩展。</p>
+        </details>
+        <details class="diagnostics">
+          <summary>最近调用</summary>
+          <p id="activity-empty">这里会记录调用方法、耗时和结果状态，不记录输入内容。</p>
+          <ol id="activity-log" class="activity-log" reversed hidden></ol>
+        </details>
+      </section>
+    </div>
+
+    <section id="flow" class="section" aria-labelledby="flow-title">
+      <div class="section-label"><span>03</span> 框架原理</div>
+      <h2 id="flow-title">一次调用经过哪里</h2>
+      <p class="section-copy">前端按方法名调用，PHP 按导出属性决定哪些方法可以被调用；响应沿原路返回。</p>
+      <ol class="flow">
+        <li><span>01</span><strong>JS 绑定</strong><code>App.greet(name)</code></li>
+        <li><span>02</span><strong>原生 Bridge</strong><code>WKWebView 消息</code></li>
+        <li><span>03</span><strong>PHP Worker</strong><code>JSON-RPC · stdin/stdout</code></li>
+        <li><span>04</span><strong>业务方法</strong><code>#[Export]</code></li>
+      </ol>
+    </section>
+
+    <section id="build" class="section" aria-labelledby="build-title">
+      <div class="section-label"><span>04</span> macOS 打包</div>
+      <h2 id="build-title">把同一个 Demo 打成 .app</h2>
+      <p class="section-copy">以下命令从框架仓库根目录执行，假设应用目录是 <code>my-app</code>。首次使用先按模板 README 编译原生 Launcher。</p>
+      <div class="build-grid">
+        <article class="card build-card">
+          <h3>开发模式</h3>
+          <p>启动原生窗口，使用开发机的 PHP。命令会生成 JS 和 TypeScript 绑定。</p>
+          <pre tabindex="0" aria-label="开发命令"><code>php packages/cli/bin/phpwails dev my-app</code></pre>
+        </article>
+        <article class="card build-card">
+          <h3>普通 .app</h3>
+          <p>将前端与 <code>app.phar</code> 打包。运行应用的机器仍需要 PHP。</p>
+          <pre tabindex="0" aria-label="普通打包命令"><code>php packages/cli/bin/phpwails build my-app</code></pre>
+        </article>
+        <article class="card build-card">
+          <h3>自包含 .app</h3>
+          <p>开发机需要匹配架构的 Micro 和已缓存的 <code>spc</code>；最终应用内置 PHP Worker，无需宿主机 PHP。</p>
+          <pre tabindex="0" aria-label="离线自包含打包命令"><code>php packages/cli/bin/phpwails build my-app \
+  --self-contained --offline</code></pre>
+        </article>
+      </div>
+      <p class="build-note">默认输出：<code>my-app/build/Hello.app</code>。构建架构以执行 CLI 的 PHP 进程为准；当前仓库内的本地 Micro 是 x86_64。</p>
+    </section>
+  </main>
+
+  <footer class="footer shell">
+    <strong>PhpWails Vanilla</strong>
+    <p>当前演示面向 macOS。项目自定义菜单、托盘、签名与公证、Windows 和 Linux 打包不在此模板的已验证范围。</p>
+  </footer>
+</body>
+</html>

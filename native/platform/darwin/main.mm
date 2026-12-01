@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 #include "phpwails/platform/webview_host.h"
 #include <atomic>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -163,14 +164,19 @@ public:
 private:
   void read_responses() {
     @autoreleasepool {
-      NSFileHandle* handle = output_.fileHandleForReading;
+      const int fd = output_.fileHandleForReading.fileDescriptor;
       NSMutableData* pending = [NSMutableData data];
+      char chunk[4096];
       while (!stopping_) {
         @autoreleasepool {
-          NSData* chunk = nil;
-          @try { chunk = [handle readDataOfLength:4096]; } @catch (...) { break; }
-          if (!chunk || chunk.length == 0) break;
-          [pending appendData:chunk];
+          // Read available bytes immediately; Foundation's length-based read waits for a full chunk or EOF.
+          const ssize_t count = ::read(fd, chunk, sizeof(chunk));
+          if (count < 0 && errno == EINTR) continue;
+          if (count <= 0) {
+            if (count < 0 && !stopping_) std::perror("Unable to read PHP Runtime response");
+            break;
+          }
+          [pending appendBytes:chunk length:static_cast<NSUInteger>(count)];
           const uint8_t* bytes = static_cast<const uint8_t*>(pending.bytes);
           NSUInteger start = 0;
           for (NSUInteger i = 0; i < pending.length; ++i) {
@@ -218,26 +224,39 @@ int main(int argc, const char* argv[]) {
   @autoreleasepool {
     auto host = phpwails::create_platform_webview();
     if (!host) { std::cerr << "Unable to create platform WebView host\n"; return 3; }
-    const std::string executable = argc > 0 ? argv[0] : "";
-    const std::string marker = "/Contents/MacOS/";
-    const size_t marker_position = executable.rfind(marker);
-    const std::string bundle_root = marker_position == std::string::npos ? "" : executable.substr(0, marker_position);
-    const std::string resources_root = bundle_root.empty() ? "" : bundle_root + "/Contents/Resources";
+    NSBundle* bundle = [NSBundle mainBundle];
+    const bool packaged = [bundle.bundleURL.pathExtension isEqualToString:@"app"];
+    const std::string resources_root = packaged ? bundle.resourcePath.fileSystemRepresentation : "";
     const char* root_environment = std::getenv("PHPWAILS_ROOT");
-    const std::string root_path = root_environment && *root_environment ? root_environment : resources_root;
+    const std::string root_path = packaged ? resources_root : (root_environment ? root_environment : "");
     const std::string project = argc > 2 ? argv[2] : resources_root + "/project";
-    const std::string entry = argc > 1 ? argv[1] : resources_root + "/frontend/index.html";
+    std::string entry = argc > 1 ? argv[1] : resources_root + "/frontend/index.html";
     NSDictionary* launch_config = nil;
-    if (!resources_root.empty()) {
+    bool self_contained = false;
+    if (packaged) {
       NSString* launch_path = [NSString stringWithUTF8String:(resources_root + "/launch.json").c_str()];
       NSString* launch_json = [NSString stringWithContentsOfFile:launch_path encoding:NSUTF8StringEncoding error:nil];
       if (launch_json) launch_config = parse_json_object([launch_json UTF8String]);
-      const std::string bundled_worker = resources_root + "/runtime/phpwails-worker";
-      if (access(bundled_worker.c_str(), X_OK) == 0) setenv("PHPWAILS_BUNDLED_WORKER", bundled_worker.c_str(), 1);
-      const std::string archive_path = resources_root + "/app.phar";
-      if (access(archive_path.c_str(), R_OK) == 0) setenv("PHPWAILS_ARCHIVE", archive_path.c_str(), 1);
-      const std::string bundled_php = resources_root + "/runtime/php";
-      if (access(bundled_php.c_str(), X_OK) == 0) setenv("PHPWAILS_PHP", bundled_php.c_str(), 1);
+      if (!launch_config) { std::cerr << "Missing or invalid bundle launch.json\n"; return 3; }
+      const auto configured_entry = json_string_value(launch_config, @"entry");
+      if (argc <= 1 && !configured_entry.empty()) entry = resources_root + "/" + configured_entry;
+      const auto mode = json_string_value([launch_config[@"runtime"] isKindOfClass:[NSDictionary class]] ? launch_config[@"runtime"] : nil, @"type");
+      self_contained = mode == "static-php-micro";
+      unsetenv("PHPWAILS_BUNDLED_WORKER");
+      unsetenv("PHPWAILS_ARCHIVE");
+      if (self_contained) {
+        const std::string worker = resources_root + "/runtime/phpwails-worker";
+        if (access(worker.c_str(), X_OK) != 0) {
+          std::cerr << "Missing or non-executable bundled PHP worker: " << worker << "\n";
+          return 3;
+        }
+        setenv("PHPWAILS_BUNDLED_WORKER", worker.c_str(), 1);
+      } else {
+        const std::string archive_path = resources_root + "/app.phar";
+        if (access(archive_path.c_str(), R_OK) == 0) setenv("PHPWAILS_ARCHIVE", archive_path.c_str(), 1);
+        const std::string bundled_php = resources_root + "/runtime/php";
+        if (access(bundled_php.c_str(), X_OK) == 0) setenv("PHPWAILS_PHP", bundled_php.c_str(), 1);
+      }
     }
     PersistentPhpRuntime runtime;
     int restart_attempts = 0;
@@ -260,9 +279,9 @@ int main(int argc, const char* argv[]) {
         }
       });
     });
-    runtime.start(root_path, project, [&host](const std::string& response) {
+    if (!runtime.start(root_path, project, [&host](const std::string& response) {
       if (host) host->post_message(response);
-    });
+    }) && self_contained) return 3;
     host->set_message_handler([&runtime, &host](const std::string& request) {
       if (!runtime.send(request) && host) host->post_message(json_error("PHP Runtime is not running or request queue is full"));
     });

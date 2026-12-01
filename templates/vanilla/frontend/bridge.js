@@ -1,40 +1,73 @@
-const pending = new Map();
-let sequence = 0;
-function send(message) {
-  const handler = globalThis.webkit?.messageHandlers?.phpwails;
-  if (!handler) throw new Error('PhpWails native bridge unavailable');
-  handler.postMessage(JSON.stringify(message));
-}
-globalThis.phpwails = {
-  invoke(method, params = {}) {
-    const id = `invoke-${++sequence}`;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`PHP call timed out: ${method}`)); }, 5000);
-      pending.set(id, {resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); }});
-      try { send({jsonrpc:'2.0', id, method, params}); }
-      catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
-    });
-  },
-  cancelAll(reason = 'PHP calls cancelled') {
-    const ids = [...pending.keys()];
-    if (ids.length) { try { send({jsonrpc:'2.0', method:'$/cancel', params:{ids}}); } catch (_) {} }
-    const error = new Error(reason);
-    for (const item of pending.values()) item.reject(error);
-    pending.clear();
+(() => {
+  const pending = new Map();
+  let sequence = 0;
+  let runtimeError = null;
+
+  const nativeHandler = () => globalThis.webkit?.messageHandlers?.phpwails;
+  const isAvailable = () => typeof nativeHandler()?.postMessage === 'function';
+
+  function send(message) {
+    const handler = nativeHandler();
+    if (typeof handler?.postMessage !== 'function') throw new Error('请在 PhpWails 原生窗口中运行此示例。');
+    handler.postMessage(JSON.stringify(message));
   }
-};
-globalThis.addEventListener('phpwails', event => {
-  try {
-    const message = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-    if (message?.event === 'runtime.stopped') {
-      const error = new Error(message.error?.message ?? 'PHP Runtime Worker stopped');
-      for (const item of pending.values()) item.reject(error);
-      pending.clear();
-      globalThis.dispatchEvent(new CustomEvent('phpwails-runtime-stopped', {detail: message.error}));
+
+  function take(id) {
+    const item = pending.get(id);
+    if (item) {
+      pending.delete(id);
+      clearTimeout(item.timer);
+    }
+    return item;
+  }
+
+  function rejectPending(error) {
+    for (const id of pending.keys()) take(id).reject(error);
+  }
+
+  globalThis.phpwails = {
+    isAvailable,
+    invoke(method, params = {}) {
+      if (runtimeError) return Promise.reject(runtimeError);
+      const id = `invoke-${++sequence}`;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => take(id)?.reject(new Error(`PHP 调用超时：${method}`)), 5000);
+        pending.set(id, {resolve, reject, timer});
+        try { send({jsonrpc: '2.0', id, method, params}); }
+        catch (error) { take(id)?.reject(error); }
+      });
+    },
+    cancelAll(reason = 'PHP 调用已取消') {
+      const ids = [...pending.keys()];
+      if (ids.length) {
+        try { send({jsonrpc: '2.0', method: '$/cancel', params: {ids}}); }
+        catch (_) { /* Still cancel the local promises if Native is unavailable. */ }
+      }
+      rejectPending(new Error(reason));
+    }
+  };
+
+  globalThis.addEventListener('phpwails', ({data}) => {
+    let message;
+    try { message = typeof data === 'string' ? JSON.parse(data) : data; }
+    catch (_) { return; }
+
+    const event = message?.event;
+    if (event === 'runtime.stopped' || event === 'runtime.failed' || event === 'runtime.restarted') {
+      const detail = message.error ?? {message: message.message};
+      if (event === 'runtime.restarted') {
+        runtimeError = null;
+      } else {
+        runtimeError = new Error(detail.message || 'PHP Worker 已停止。');
+        rejectPending(runtimeError);
+      }
+      globalThis.dispatchEvent(new CustomEvent(`phpwails-${event.replace('.', '-')}`, {detail}));
       return;
     }
-    const item = pending.get(message?.id); if (!item) return;
-    pending.delete(message.id);
-    if (message.error) item.reject(message.error); else item.resolve(message.result);
-  } catch (error) { console.error('PhpWails response error', error); }
-});
+
+    if (message?.jsonrpc !== '2.0' || !pending.has(message.id)) return;
+    const item = take(message.id);
+    if (message.error) item.reject(message.error);
+    else item.resolve(message.result);
+  });
+})();

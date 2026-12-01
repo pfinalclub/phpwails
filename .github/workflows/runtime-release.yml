@@ -1,0 +1,86 @@
+name: Verify or publish PhpWails Runtime
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Leave empty to verify only; enter a new runtime-vX.Y.Z-phpX.Y.Z tag to publish'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Verify darwin-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and smoke-test the exact Micro artifact
+        shell: bash
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          bash tests/integration/verify-macos-runtime.sh "$TARGET_ARCH" "$RUNNER_TEMP/runtime-assets"
+
+      - name: Upload verified Micro and metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.arch }}
+          path: ${{ runner.temp }}/runtime-assets/
+          if-no-files-found: error
+
+  release:
+    name: Publish verified runtimes
+    if: ${{ inputs.release_tag != '' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runtime-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify both assets and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          version=$(jq -er .phpVersion runtime-darwin-arm64.json)
+          [[ "$TAG" =~ ^runtime-v[0-9]+\.[0-9]+\.[0-9]+-php[0-9]+\.[0-9]+\.[0-9]+$ && "$TAG" == *"-php$version" ]]
+          : > SHA256SUMS
+          for arch in arm64 x86_64; do
+            metadata="runtime-darwin-$arch.json"
+            asset="phpwails-micro-darwin-$arch.sfx"
+            test "$(jq -er .phpVersion "$metadata")" = "$version"
+            test "$(jq -er .arch "$metadata")" = "$arch"
+            test "$(jq -er .artifact.name "$metadata")" = "$asset"
+            printf '%s  %s\n' "$(jq -er .artifact.sha256 "$metadata")" "$asset" >> SHA256SUMS
+          done
+          sha256sum --check SHA256SUMS
+          jq -s --arg base "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG" --arg release "$TAG" \
+            '{runtimes: (map({key: (.platform + "-" + .arch), value: {url: ($base + "/" + .artifact.name), sha256: .artifact.sha256, phpVersion, extensions, release: $release, provider: "github-release"}}) | from_entries)}' \
+            runtime-darwin-arm64.json runtime-darwin-x86_64.json > runtime-catalog-entries.json
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PhpWails Runtime / PHP $version" --notes "Both macOS architectures passed the bundled-worker acceptance test." \
+            phpwails-micro-darwin-{arm64,x86_64}.sfx runtime-darwin-{arm64,x86_64}.json SHA256SUMS runtime-catalog-entries.json
